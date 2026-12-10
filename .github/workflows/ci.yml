@@ -1,20 +1,27 @@
 name: CI
-
-on:
-  push:
+on: push
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    env:
-      REDIS_HOST: redis
     services:
       redis:
         image: redis:7.4
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+
+      - name: Build the image we ship
+        run: docker build -t pmail-web:${{ github.sha }} .
+
+      - name: Run tests inside the shipped image
+        run: >
+          docker run --rm
+          --network ${{ job.services.redis.network }}
+          -e REDIS_HOST=redis
+          pmail-web:${{ github.sha }}
+          python -m pytest -q
