@@ -23,5 +23,11 @@ jobs:
           docker run --rm
           --network ${{ job.services.redis.network }}
           -e REDIS_HOST=redis
+          -v ${{ github.workspace }}/tests:/app/tests
           pmail-web:${{ github.sha }}
           python -m pytest -q
+          
+      - name: Confirm the shipped image has no tests
+        run: >
+          docker run --rm pmail-web:${{ github.sha }}
+          sh -c 'test ! -d /app/tests && echo "OK: no tests in shipped image"'
